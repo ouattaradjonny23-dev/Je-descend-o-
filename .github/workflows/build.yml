@@ -18,11 +18,16 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config zlib1g-dev libncurses-dev libtinfo6 cmake libffi-dev libssl-dev libltdl-dev
           pip install buildozer "cython==0.29.36" setuptools
+      - name: Donnees des bus
+        run: |
+          python donnees.py
+          python -c "import json; [print('Bus', l['ref'], ':', ' > '.join(a[0] for a in l['arrets'][:6])) for l in json.load(open('lignes.json'))[:15]]"
+          sed -i 's/^source.include_exts = .*/source.include_exts = py,json/' buildozer.spec
       - run: |
           set -o pipefail
           buildozer -v android debug 2>&1 | tee build.log
       - name: Resume erreur
-        if: failure()
+        if: failure() && hashFiles('build.log') != ''
         run: |
           sed 's/\x1b\[[0-9;]*m//g' build.log | cut -c1-200 > propre.log
           grep -iE "error:|undefined macro|Traceback|Error:" propre.log | head -n 15 || true
