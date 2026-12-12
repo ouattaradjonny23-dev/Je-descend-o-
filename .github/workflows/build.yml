@@ -14,25 +14,30 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - run: |
+      - name: Outils
+        run: |
           sudo apt-get update
           sudo apt-get install -y git zip unzip autoconf automake libtool libtool-bin pkg-config zlib1g-dev libncurses-dev libtinfo6 cmake libffi-dev libssl-dev libltdl-dev
           pip install buildozer "cython==0.29.36" setuptools
+      - name: Ignorer les outils Android en test (rc)
+        run: |
+          F=$(python -c "import buildozer.targets.android as a; print(a.__file__)")
+          sed -i 's/latest_v_build_tools = sorted(available_v_build_tools)\[-1\]/latest_v_build_tools = sorted(v for v in available_v_build_tools if not v.is_prerelease)[-1]/' "$F"
+          grep -n "is_prerelease" "$F"
       - name: Donnees des bus
         run: |
           python donnees.py
-          python -c "import json; [print('Bus', l['ref'], ':', ' > '.join(a[0] for a in l['arrets'][:6])) for l in json.load(open('lignes.json'))[:15]]"
           sed -i 's/^source.include_exts = .*/source.include_exts = py,json/' buildozer.spec
-      - run: |
+      - name: Fabriquer
+        run: |
           set -o pipefail
           buildozer -v android debug 2>&1 | tee build.log
       - name: Resume erreur
         if: failure() && hashFiles('build.log') != ''
         run: |
           sed 's/\x1b\[[0-9;]*m//g' build.log | cut -c1-200 > propre.log
-          grep -iE "error:|undefined macro|Traceback|Error:" propre.log | head -n 15 || true
           echo "----- AVANT L ECHEC -----"
-          grep -m1 -B25 "# Command failed" propre.log || tail -n 25 propre.log
+          tail -n 40 propre.log
       - uses: actions/upload-artifact@v4
         with:
           name: apk
